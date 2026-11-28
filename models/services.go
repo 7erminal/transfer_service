@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -54,10 +55,10 @@ func GetServicesByName(name string) (v *Services, err error) {
 	return nil, err
 }
 
-func GetServicesByCode(code string) (v *Services, err error) {
+func GetServicesByCode(ctx context.Context, code string) (v *Services, err error) {
 	o := orm.NewOrm()
 	v = &Services{ServiceCode: code}
-	if err = o.QueryTable(new(Services)).Filter("ServiceCode", code).RelatedSel().One(v); err == nil {
+	if err = o.QueryTableWithCtx(ctx, new(Services)).Filter("ServiceCode", code).RelatedSel().One(v); err == nil {
 		return v, nil
 	}
 	return nil, err
