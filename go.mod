@@ -2,7 +2,11 @@ module transfer_service
 
 go 1.24.0
 
-require github.com/beego/beego/v2 v2.3.8
+require (
+	github.com/beego/beego/v2 v2.3.8
+	github.com/google/uuid v1.6.0
+	github.com/msys/go-common v0.0.0-00010101000000-000000000000
+)
 
 require (
 	ariga.io/atlas-provider-beego v0.0.0-20250612115252-408edfa9093a
@@ -42,3 +46,5 @@ require (
 	google.golang.org/protobuf v1.34.2 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
+
+replace github.com/msys/go-common => ./go-common

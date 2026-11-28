@@ -2,32 +2,35 @@ package apiservices
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
+
 	"transfer_service/api"
+	"transfer_service/observability"
 	"transfer_service/structs/requests"
 	"transfer_service/structs/responses"
 
-	"github.com/beego/beego/v2/core/logs"
 	beego "github.com/beego/beego/v2/server/web"
+	gctrace "github.com/msys/go-common/trace"
 )
-
-func HubtelTransferToAccount(c *beego.Controller, req requests.TransferApiRequest) (responses.TransferApiResponse, error) {
+// HubtelTransferToAccount sends a transfer-to-account request to Hubtel.
+//
+// Hubtel is an external third party. Trace headers are NEVER forwarded to it:
+// the outbound client only attaches X-Request-Id/X-Trace-Id/X-Session-Id to hosts
+// on the INTERNAL_TRACE_HOSTS allowlist. The call runs on a bounded, detached
+// context (see observability.OutboundContext), not the request context.
+func HubtelTransferToAccount(ctx context.Context, req requests.TransferApiRequest) (responses.TransferApiResponse, error) {
 	host, _ := beego.AppConfig.String("hubtelTransferBaseUrl")
 	salesId, _ := beego.AppConfig.String("hubtelSalesID")
 	authorizationKey, _ := beego.AppConfig.String("authorizationKeySales")
 
-	// serviceId, _ := helpers.GetServiceId(req.Network)
-	logs.Info("Sending transfer to account request for ", req.DestinationAccountNumber)
-	logs.Info("Callback URL is ", req.CallbackUrl)
-	logs.Info("Amount is ", req.Amount)
-	logs.Info("Client Reference is ", req.ClientRefernce)
+	log := gctrace.Logger(ctx, "transfer_service")
+	log.Info("sending hubtel transfer to account request")
 
 	reqText, _ := json.Marshal(req)
-
-	logs.Info("Request to process transfer to account: ", string(reqText))
-
-	logs.Info("URL:: ", host, "/", salesId)
+	log.Info("hubtel transfer request body bytes", slog.Int("bytes", len(reqText)))
 
 	request := api.NewRequest(
 		host,
@@ -41,36 +44,36 @@ func HubtelTransferToAccount(c *beego.Controller, req requests.TransferApiReques
 	request.InterfaceParams["DestinationAccountNumber"] = req.DestinationAccountNumber
 	request.InterfaceParams["PrimaryCallbackUrl"] = req.CallbackUrl
 
-	// request.Params = {"UserId": strconv.Itoa(int(userid))}
 	client := api.Client{
 		Request: request,
 		Type_:   "body",
+		Context: ctx,
+		Timeout: observability.DefaultOutboundTimeout,
 	}
 	res, err := client.SendRequest()
 	if err != nil {
-		logs.Error("client.Error: %v", err)
-		c.Data["json"] = err.Error()
+		outcome, errType := gctrace.ClassifyError(err)
+		log.Error("hubtel transfer request failed",
+			slog.String("outcome", outcome),
+			slog.String("error_type", errType))
+		return responses.TransferApiResponse{}, err
 	}
 	defer res.Body.Close()
 	read, err := io.ReadAll(res.Body)
 	if err != nil {
-		c.Data["json"] = err.Error()
+		return responses.TransferApiResponse{}, err
 	}
 
 	var prettyJSON bytes.Buffer
 	if err := json.Indent(&prettyJSON, read, "", "  "); err != nil {
-		logs.Info("Raw response received is ", string(read))
+		log.Info("hubtel response could not be parsed", slog.Int("bytes", len(read)))
 	} else {
-		logs.Info("Raw response received is \n", prettyJSON.String())
+		log.Info("hubtel response received", slog.Int("bytes", prettyJSON.Len()))
 	}
-	// data := map[string]interface{}{}
-	// var dataOri responses.UserOriResponseDTO
+
 	var data responses.TransferApiResponse
 	json.Unmarshal(read, &data)
-	c.Data["json"] = data
-
-	logs.Info("Resp is ", data)
-	// logs.Info("Resp is ", data.User.Branch.Country.DefaultCurrency)
+	log.Info("hubtel transfer response handled")
 
 	return data, nil
 }
