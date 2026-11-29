@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -37,18 +38,18 @@ func init() {
 
 // AddTrx_transactions insert a new Trx_transactions into database and returns
 // last inserted Id on success.
-func AddTrx_transactions(m *Trx_transactions) (id int64, err error) {
+func AddTrx_transactions(ctx context.Context, m *Trx_transactions) (id int64, err error) {
 	o := orm.NewOrm()
-	id, err = o.Insert(m)
+	id, err = o.InsertWithCtx(ctx, m)
 	return
 }
 
 // GetTrx_transactionsById retrieves Trx_transactions by Id. Returns error if
 // Id doesn't exist
-func GetTrx_transactionsById(id string) (v *Trx_transactions, err error) {
+func GetTrx_transactionsById(ctx context.Context, id string) (v *Trx_transactions, err error) {
 	o := orm.NewOrm()
 	v = &Trx_transactions{TransactionId: id}
-	if err = o.QueryTable(new(Trx_transactions)).Filter("TransactionId", id).RelatedSel().One(v); err == nil {
+	if err = o.QueryTableWithCtx(ctx, new(Trx_transactions)).Filter("TransactionId", id).RelatedSel().One(v); err == nil {
 		return v, nil
 	}
 	return nil, err
@@ -56,10 +57,10 @@ func GetTrx_transactionsById(id string) (v *Trx_transactions, err error) {
 
 // GetAllTrx_transactions retrieves all Trx_transactions matches certain condition. Returns empty list if
 // no records exist
-func GetAllTrx_transactions(query map[string]string, fields []string, sortby []string, order []string,
+func GetAllTrx_transactions(ctx context.Context, query map[string]string, fields []string, sortby []string, order []string,
 	offset int64, limit int64) (ml []interface{}, err error) {
 	o := orm.NewOrm()
-	qs := o.QueryTable(new(Trx_transactions))
+	qs := o.QueryTableWithCtx(ctx, new(Trx_transactions))
 	// query k=v
 	for k, v := range query {
 		// rewrite dot-notation to Object__Attribute
@@ -130,13 +131,13 @@ func GetAllTrx_transactions(query map[string]string, fields []string, sortby []s
 
 // UpdateTrx_transactions updates Trx_transactions by Id and returns error if
 // the record to be updated doesn't exist
-func UpdateTrx_transactionsById(m *Trx_transactions) (err error) {
+func UpdateTrx_transactionsById(ctx context.Context, m *Trx_transactions) (err error) {
 	o := orm.NewOrm()
 	v := Trx_transactions{TransactionId: m.TransactionId}
 	// ascertain id exists in the database
-	if err = o.Read(&v); err == nil {
+	if err = o.ReadWithCtx(ctx, &v); err == nil {
 		var num int64
-		if num, err = o.Update(m); err == nil {
+		if num, err = o.UpdateWithCtx(ctx, m); err == nil {
 			fmt.Println("Number of records updated in database:", num)
 		}
 	}

@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -46,10 +47,10 @@ func GetStatusById(id int64) (v *Status, err error) {
 
 // GetStatusById retrieves Status by Id. Returns error if
 // Id doesn't exist
-func GetStatusByName(status string) (v *Status, err error) {
+func GetStatusByName(ctx context.Context, status string) (v *Status, err error) {
 	o := orm.NewOrm()
 	v = &Status{}
-	if err = o.QueryTable(new(Status)).Filter("Status", status).RelatedSel().One(v); err == nil {
+	if err = o.QueryTableWithCtx(ctx, new(Status)).Filter("Status", status).RelatedSel().One(v); err == nil {
 		return v, nil
 	}
 	return nil, err
